@@ -9,7 +9,12 @@ import {
   emptyPlan,
   leaveStatus,
   presetHolidayMap,
+  clearDays,
+  hasChanges,
+  resolveLeaveTypes,
   sanitizePlan,
+  setBudget,
+  setTypeName,
   type PlanState,
 } from './plan'
 
@@ -18,7 +23,7 @@ const BEFORE_ALL = '2020-01-01' // "today" far in the past → every 2027 cycle 
 const AFTER_ALL = '2099-01-01'
 
 function plan(statuses: PlanState['statuses'] = {}, disabledPresets: string[] = []): PlanState {
-  return { version: 1, statuses, disabledPresets }
+  return { version: 2, statuses, disabledPresets, budgets: {}, typeNames: {} }
 }
 
 describe('dates', () => {
@@ -121,9 +126,14 @@ describe('holidays and statuses', () => {
     expect(s.available).toBe(20)
   })
 
-  it('weekends are never markable', () => {
+  it('Sundays are never markable; Saturdays take only the Office brush', () => {
     const p = emptyPlan()
-    expect(applyBrush(p, '2027-01-09', 'office', presets)).toBe(p)
+    expect(applyBrush(p, '2027-01-10', 'office', presets)).toBe(p) // Sunday
+    expect(applyBrush(p, '2027-01-09', 'holiday', presets)).toBe(p) // Saturday
+    expect(applyBrush(p, '2027-01-09', leaveStatus('casual'), presets)).toBe(p)
+    const sat = applyBrush(p, '2027-01-09', 'office', presets)
+    expect(effectiveStatus('2027-01-09', sat, presets)).toBe('office')
+    expect(effectiveStatus('2027-01-09', applyBrush(sat, '2027-01-09', 'office', presets), presets)).toBeNull()
   })
 
   it('a leave on a holiday replaces it, subtracting only once', () => {
@@ -136,7 +146,7 @@ describe('holidays and statuses', () => {
   })
 
   it('clearing a preset holiday switches it off; holiday brush brings it back', () => {
-    let p = applyBrush(emptyPlan(), '2027-01-26', 'clear', presets)
+    let p = applyBrush(emptyPlan(), '2027-01-26', 'holiday', presets) // same brush toggles it off
     expect(effectiveStatus('2027-01-26', p, presets)).toBeNull()
     expect(p.disabledPresets).toEqual(['2027-01-26'])
     p = applyBrush(p, '2027-01-26', 'holiday', presets)
@@ -234,9 +244,9 @@ describe('leave budgets', () => {
 
   it('leaves either side of New Year count toward their own year', () => {
     // (Cycle 13's 2028 days, Jan 1–2, are a weekend, so use Jan 3, 2028.)
-    const p = plan({ '2027-12-31': 'leave:compoff', '2028-01-03': 'leave:compoff' })
-    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'compoff')?.used).toBe(1)
-    expect(leaveUsage(p, 2028).find((u) => u.type.id === 'compoff')?.used).toBe(1)
+    const p = plan({ '2027-12-31': 'leave:custom', '2028-01-03': 'leave:custom' })
+    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'custom')?.used).toBe(1)
+    expect(leaveUsage(p, 2028).find((u) => u.type.id === 'custom')?.used).toBe(1)
   })
 
   it('Work from Anywhere has its own budget and reduces available days', () => {
@@ -248,9 +258,77 @@ describe('leave budgets', () => {
   it('flags over-budget usage', () => {
     let p = emptyPlan()
     for (const d of ['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05']) {
-      p = applyBrush(p, d, leaveStatus('compoff'), presets)
+      p = applyBrush(p, d, leaveStatus('sick'), presets)
     }
-    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'compoff')).toMatchObject({ used: 5, remaining: -1, over: true })
+    p = setBudget(p, 'sick', 2027, 4)
+    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'sick')).toMatchObject({ used: 5, remaining: -1, over: true })
+  })
+
+  it('budget overrides apply per year and can be reset', () => {
+    let p = setBudget(emptyPlan(), 'earned', 2027, 18)
+    const pl27 = leaveUsage(p, 2027).find((u) => u.type.id === 'earned')
+    expect(pl27).toMatchObject({ budget: 18, remaining: 18, overridden: true })
+    expect(leaveUsage(p, 2028).find((u) => u.type.id === 'earned')).toMatchObject({ budget: 15, overridden: false })
+    expect(setBudget(p, 'casual', 2027, -3).budgets['2027'].casual).toBe(0)
+    expect(setBudget(p, 'casual', 2027, 9999).budgets['2027'].casual).toBe(366)
+    p = setBudget(p, 'earned', 2027, null)
+    expect(p.budgets).toEqual({})
+  })
+
+  it('custom type can be renamed; short code follows the name', () => {
+    let p = setTypeName(emptyPlan(), 'custom', '  Paternity   leave ')
+    const custom = resolveLeaveTypes(p).find((t) => t.id === 'custom')!
+    expect(custom).toMatchObject({ name: 'Paternity leave', short: 'PAT' })
+    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'custom')?.type.name).toBe('Paternity leave')
+    p = setTypeName(p, 'custom', '   ')
+    expect(resolveLeaveTypes(p).find((t) => t.id === 'custom')?.name).toBe('Custom')
+  })
+})
+
+describe('Saturday office days', () => {
+  it('add to in-office without changing available, required or open days', () => {
+    const days = getCycle(0).days
+    const base = cycleStats(days, emptyPlan(), BEFORE_ALL)
+    const p = applyBrush(emptyPlan(), '2027-01-09', 'office', presets)
+    const s = cycleStats(days, p, BEFORE_ALL)
+    expect(s).toMatchObject({
+      inOffice: 1,
+      saturdayOffice: 1,
+      available: base.available,
+      required: base.required,
+      openDaysLeft: base.openDaysLeft,
+      stillNeeded: base.stillNeeded - 1,
+    })
+  })
+
+  it('can push the count above the model', () => {
+    const days = getCycle(0).days
+    let p = emptyPlan()
+    for (const d of days) if (!isWeekend(d) && d !== '2027-01-26') p = applyBrush(p, d, 'office', presets)
+    p = applyBrush(p, '2027-01-09', 'office', presets)
+    const s = cycleStats(days, p, BEFORE_ALL)
+    expect(s.inOffice).toBe(20)
+    expect(s.percentage).toBeGreaterThan(1)
+    expect(s.classification).toBe('above')
+  })
+})
+
+describe('clear all (cycle)', () => {
+  it('removes marks in the cycle only and turns preset holidays back on', () => {
+    const c1 = getCycle(0).days
+    let p = applyBrush(emptyPlan(), '2027-01-05', 'office', presets)
+    p = applyBrush(p, '2027-01-09', 'office', presets)
+    p = applyBrush(p, '2027-01-26', 'holiday', presets) // switch preset off
+    p = applyBrush(p, '2027-02-02', 'office', presets) // next cycle
+    p = setBudget(p, 'casual', 2027, 10)
+    expect(hasChanges(p, c1)).toBe(true)
+    const cleared = clearDays(p, c1)
+    expect(cleared.statuses).toEqual({ '2027-02-02': 'office' })
+    expect(cleared.disabledPresets).toEqual([])
+    expect(effectiveStatus('2027-01-26', cleared, presets)).toBe('holiday')
+    expect(cleared.budgets).toEqual(p.budgets)
+    expect(hasChanges(cleared, c1)).toBe(false)
+    expect(clearDays(cleared, c1)).toBe(cleared)
   })
 })
 
@@ -274,11 +352,37 @@ describe('persistence and sharing', () => {
     expect(sanitizePlan({ version: 99 })).toBeNull()
     expect(
       sanitizePlan({
-        version: 1,
-        statuses: { '2027-01-05': 'office', '2027-01-09': 'office', bad: 'office', '2027-01-06': 'leave:nope' },
+        version: 2,
+        statuses: {
+          '2027-01-05': 'office',
+          '2027-01-09': 'office', // Saturday office: kept
+          '2027-01-16': 'holiday', // Saturday holiday: dropped
+          '2027-01-10': 'office', // Sunday: dropped
+          bad: 'office',
+          '2027-01-06': 'leave:nope',
+        },
         disabledPresets: ['2027-01-26', 42],
+        budgets: { '2027': { casual: 10.4, nope: 3, sick: 'x' }, bad: { casual: 1 } },
+        typeNames: { custom: ' Paternity ', casual: 'Nope' },
       }),
-    ).toEqual(plan({ '2027-01-05': 'office' }, ['2027-01-26']))
+    ).toEqual({
+      ...plan({ '2027-01-05': 'office', '2027-01-09': 'office' }, ['2027-01-26']),
+      budgets: { '2027': { casual: 10 } },
+      typeNames: { custom: 'Paternity' },
+    })
+  })
+
+  it('upgrades version-1 plans and moves Comp Off days to Custom', () => {
+    const v1 = {
+      version: 1,
+      statuses: { '2027-01-05': 'leave:compoff', '2027-01-06': 'leave:earned', '2027-01-07': 'office' },
+      disabledPresets: [],
+    }
+    expect(sanitizePlan(v1)).toEqual(
+      plan({ '2027-01-05': 'leave:custom', '2027-01-06': 'leave:earned', '2027-01-07': 'office' }),
+    )
+    // Old share links decode the same way.
+    expect(decodeShareHash(encodeShareHash(v1 as unknown as PlanState))?.statuses['2027-01-05']).toBe('leave:custom')
   })
 
   it('localStorage access is fault-tolerant', () => {

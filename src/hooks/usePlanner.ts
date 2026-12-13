@@ -5,7 +5,19 @@ import { cycleStats, leaveUsage } from '../lib/calc'
 import { defaultCycleIndex, getCycle } from '../lib/cycle'
 import { localTodayISO } from '../lib/dates'
 import { buildShareUrl, clearPlan, decodeShareHash, loadPlan, savePlan, STORAGE_KEY } from '../lib/persist'
-import { applyBrush, effectiveStatus, emptyPlan, presetHolidayMap, type Brush, type PlanState } from '../lib/plan'
+import {
+  applyBrush,
+  clearDays,
+  effectiveStatus,
+  emptyPlan,
+  hasChanges,
+  presetHolidayMap,
+  resolveLeaveTypes,
+  setBudget,
+  setTypeName,
+  type Brush,
+  type PlanState,
+} from '../lib/plan'
 
 const presets = presetHolidayMap()
 
@@ -71,7 +83,8 @@ export function usePlanner() {
   const plan = sharedPlan ?? localPlan
   const cycle = useMemo(() => getCycle(cycleIndex), [cycleIndex])
   const stats = useMemo(() => cycleStats(cycle.days, plan, today, { presets }), [cycle, plan, today])
-  const budgets = useMemo(() => leaveUsage(plan, cycle.year), [plan, cycle.year])
+  const leaveTypes = useMemo(() => resolveLeaveTypes(plan), [plan])
+  const budgets = useMemo(() => leaveUsage(plan, cycle.year, leaveTypes), [plan, cycle.year, leaveTypes])
   const days = useMemo(
     () =>
       cycle.days.map((date) => ({
@@ -88,6 +101,27 @@ export function usePlanner() {
       setLocalPlan((p) => applyBrush(p, date, brush, presets))
     },
     [brush, viewingShared],
+  )
+
+  const clearCycle = useCallback(() => {
+    if (viewingShared) return
+    setLocalPlan((p) => clearDays(p, cycle.days))
+  }, [cycle, viewingShared])
+
+  const editBudget = useCallback(
+    (typeId: string, value: number | null) => {
+      if (viewingShared) return
+      setLocalPlan((p) => setBudget(p, typeId, cycle.year, value))
+    },
+    [cycle.year, viewingShared],
+  )
+
+  const renameType = useCallback(
+    (typeId: string, name: string) => {
+      if (viewingShared) return
+      setLocalPlan((p) => setTypeName(p, typeId, name))
+    },
+    [viewingShared],
   )
 
   const importShared = useCallback(() => {
@@ -113,10 +147,15 @@ export function usePlanner() {
     cycle,
     stats,
     budgets,
+    leaveTypes,
     days,
     brush,
     setBrush,
     tapDay,
+    clearCycle,
+    canClearCycle: !viewingShared && hasChanges(plan, cycle.days),
+    editBudget,
+    renameType,
     prevCycle: () => setCycleIndex((i) => i - 1),
     nextCycle: () => setCycleIndex((i) => i + 1),
     goToday: () => setCycleIndex(defaultCycleIndex(today)),

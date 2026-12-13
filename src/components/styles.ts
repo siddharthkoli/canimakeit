@@ -26,12 +26,6 @@ export const HOLIDAY_SWATCH: Swatch = {
   active: 'bg-sky-600 text-white ring-sky-600 dark:bg-sky-500 dark:ring-sky-400',
 }
 
-export const CLEAR_SWATCH: Swatch = {
-  cell: '',
-  dot: 'bg-neutral-400',
-  active: 'bg-neutral-800 text-white ring-neutral-800 dark:bg-neutral-200 dark:text-neutral-900 dark:ring-neutral-200',
-}
-
 export const LEAVE_SWATCHES: Record<LeaveColor, Swatch> = {
   amber: {
     cell: 'bg-amber-100 text-amber-900 ring-amber-300 dark:bg-amber-900/50 dark:text-amber-100 dark:ring-amber-700',
@@ -88,7 +82,6 @@ export const CARD = 'rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-200 
 export function swatchFor(status: Brush | null): Swatch | null {
   if (status === 'office') return OFFICE_SWATCH
   if (status === 'holiday') return HOLIDAY_SWATCH
-  if (status === 'clear') return CLEAR_SWATCH
   const type = findLeaveType(leaveTypeId(status))
   return type ? LEAVE_SWATCHES[type.color] : null
 }

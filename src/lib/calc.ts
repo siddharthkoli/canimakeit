@@ -4,7 +4,7 @@ import { HOLIDAYS } from '../config/holidays'
 import { LEAVE_TYPES, type LeaveType } from '../config/leaveTypes'
 import { REQUIRED_RATIO, ROUNDING, type RoundingMode } from '../config/policy'
 import { isWeekend, yearOf } from './dates'
-import { effectiveStatus, leaveTypeId, presetHolidayMap, type PlanState } from './plan'
+import { budgetFor, effectiveStatus, isBudgetOverridden, leaveTypeId, presetHolidayMap, resolveLeaveTypes, type PlanState } from './plan'
 
 export type Classification = 'below' | 'on' | 'above' | 'none'
 
@@ -14,7 +14,10 @@ export interface CycleStats {
   leaves: number
   available: number
   required: number
+  /** Office days in the cycle, including Saturdays worked. */
   inOffice: number
+  /** Saturdays worked (already included in inOffice). */
+  saturdayOffice: number
   /** inOffice / available, or null when available = 0. Display only — never used to classify. */
   percentage: number | null
   classification: Classification
@@ -65,8 +68,16 @@ export function cycleStats(
   let leaves = 0
   let inOffice = 0
   let openDaysLeft = 0
+  let saturdayOffice = 0
   for (const d of days) {
-    if (isWeekend(d)) continue
+    if (isWeekend(d)) {
+      // Weekend office days add attendance but never change available/required.
+      if (effectiveStatus(d, plan, presets) === 'office') {
+        inOffice++
+        saturdayOffice++
+      }
+      continue
+    }
     weekdays++
     const s = effectiveStatus(d, plan, presets)
     if (s === 'holiday') holidays++
@@ -84,6 +95,7 @@ export function cycleStats(
     available,
     required,
     inOffice,
+    saturdayOffice,
     percentage: available > 0 ? inOffice / available : null,
     classification: classify(inOffice, required, available),
     stillNeeded,
@@ -98,13 +110,18 @@ export interface LeaveUsage {
   budget: number
   remaining: number
   over: boolean
+  /** Budget comes from the user's override for this year, not the config default. */
+  overridden: boolean
 }
 
-/** Leave days used per type in a calendar year, derived from the plan (never stored). */
+/**
+ * Leave days used per type in a calendar year, derived from the plan (never stored).
+ * Budgets are the plan's override for that year, else the config default.
+ */
 export function leaveUsage(
   plan: PlanState,
   year: number,
-  leaveTypes: LeaveType[] = LEAVE_TYPES,
+  leaveTypes: LeaveType[] = resolveLeaveTypes(plan, LEAVE_TYPES),
 ): LeaveUsage[] {
   const counts = new Map<string, number>()
   for (const [date, status] of Object.entries(plan.statuses)) {
@@ -114,6 +131,14 @@ export function leaveUsage(
   }
   return leaveTypes.map((type) => {
     const used = counts.get(type.id) ?? 0
-    return { type, used, budget: type.annualBudget, remaining: type.annualBudget - used, over: used > type.annualBudget }
+    const budget = budgetFor(plan, type, year)
+    return {
+      type,
+      used,
+      budget,
+      remaining: budget - used,
+      over: used > budget,
+      overridden: isBudgetOverridden(plan, type.id, year),
+    }
   })
 }

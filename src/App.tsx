@@ -26,7 +26,15 @@ export default function App() {
             <ModelBadge stats={p.stats} size="sm" />
           </div>
         </div>
-        <BrushBar brush={p.brush} budgets={p.budgets} disabled={p.viewingShared} onSelect={p.setBrush} />
+        <BrushBar
+          brush={p.brush}
+          budgets={p.budgets}
+          disabled={p.viewingShared}
+          canClear={p.canClearCycle}
+          cycleLabel={`Cycle ${p.cycle.number}`}
+          onSelect={p.setBrush}
+          onClearCycle={p.clearCycle}
+        />
       </div>
 
       {p.viewingShared && (
@@ -64,6 +72,8 @@ export default function App() {
             today={p.today}
             readOnly={p.viewingShared}
             isCurrentCycle={p.isCurrentCycle}
+            brush={p.brush}
+            leaveTypes={p.leaveTypes}
             onTap={p.tapDay}
             onPrev={p.prevCycle}
             onNext={p.nextCycle}
@@ -72,7 +82,7 @@ export default function App() {
           <p className="mt-2 px-1 text-xs text-neutral-500 dark:text-neutral-400">
             {p.viewingShared
               ? 'Import or dismiss the shared plan to edit.'
-              : 'Pick a brush above, then tap days. Tap a day again with the same brush to clear it.'}
+              : 'Pick a brush above, then tap days. Tap a day again with the same brush to clear it. Saturdays can be marked Office.'}
           </p>
           <div className="mt-3 md:mt-4">
             <ShareControls getShareUrl={p.shareUrl} onReset={p.resetAll} disabled={p.viewingShared} />
@@ -81,7 +91,13 @@ export default function App() {
         <aside className="flex flex-col gap-3 md:gap-4">
           <CycleSummary stats={p.stats} />
           <PlanningReadout stats={p.stats} />
-          <LeaveBudgets budgets={p.budgets} year={p.cycle.year} />
+          <LeaveBudgets
+            budgets={p.budgets}
+            year={p.cycle.year}
+            readOnly={p.viewingShared}
+            onEditBudget={p.editBudget}
+            onRename={p.renameType}
+          />
         </aside>
       </main>
     </div>

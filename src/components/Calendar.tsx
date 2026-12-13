@@ -3,9 +3,9 @@ import type { Cycle } from '../lib/cycle'
 import { WEEK_STARTS_ON } from '../config/display'
 import { columnIndex, dayOfMonth, formatRange, isWeekend, monthShort, weekHeaders } from '../lib/dates'
 import { statusLabel, statusShort } from '../lib/display'
-import type { DayStatus } from '../lib/plan'
+import type { LeaveType } from '../config/leaveTypes'
+import { canApplyBrush, type Brush, type DayStatus } from '../lib/plan'
 import { CARD, swatchFor } from './styles'
-
 
 export interface CalendarDay {
   date: string
@@ -19,6 +19,8 @@ interface Props {
   today: string
   readOnly: boolean
   isCurrentCycle: boolean
+  brush: Brush
+  leaveTypes: LeaveType[]
   onTap: (date: string) => void
   onPrev: () => void
   onNext: () => void
@@ -28,7 +30,19 @@ interface Props {
 const navBtn =
   'inline-flex h-11 min-w-11 items-center justify-center rounded-xl px-3 text-sm font-medium ring-1 ring-neutral-200 transition-colors hover:bg-neutral-100 active:bg-neutral-200 disabled:opacity-40 dark:ring-neutral-700 dark:hover:bg-neutral-800 dark:active:bg-neutral-700'
 
-export function Calendar({ cycle, days, today, readOnly, isCurrentCycle, onTap, onPrev, onNext, onToday }: Props) {
+export function Calendar({
+  cycle,
+  days,
+  today,
+  readOnly,
+  isCurrentCycle,
+  brush,
+  leaveTypes,
+  onTap,
+  onPrev,
+  onNext,
+  onToday,
+}: Props) {
   return (
     <section className={`${CARD} p-3 sm:p-4`} aria-label="Cycle calendar">
       <div className="mb-3 flex items-center gap-2">
@@ -71,7 +85,8 @@ export function Calendar({ cycle, days, today, readOnly, isCurrentCycle, onTap, 
             day={day}
             isToday={day.date === today}
             showMonth={i === 0 || dayOfMonth(day.date) === 1}
-            readOnly={readOnly}
+            tappable={!readOnly && canApplyBrush(day.date, brush)}
+            leaveTypes={leaveTypes}
             onTap={onTap}
           />
         ))}
@@ -84,11 +99,13 @@ interface CellProps {
   day: CalendarDay
   isToday: boolean
   showMonth: boolean
-  readOnly: boolean
+  /** The active brush can change this day (false for Sundays, for Saturdays unless Office, and when read-only). */
+  tappable: boolean
+  leaveTypes: LeaveType[]
   onTap: (date: string) => void
 }
 
-const DayCell = memo(function DayCell({ day, isToday, showMonth, readOnly, onTap }: CellProps) {
+const DayCell = memo(function DayCell({ day, isToday, showMonth, tappable, leaveTypes, onTap }: CellProps) {
   const { date, status, holidayName } = day
   const num = (
     <span className={`text-sm leading-none font-semibold tabular-nums sm:text-base ${isToday ? 'rounded-full bg-neutral-900 px-1.5 py-0.5 text-white dark:bg-white dark:text-neutral-900' : ''}`}>
@@ -100,7 +117,9 @@ const DayCell = memo(function DayCell({ day, isToday, showMonth, readOnly, onTap
     'relative flex min-h-12 flex-col items-center justify-between rounded-lg p-1 text-center sm:min-h-14 md:min-h-16 md:items-start md:p-2 md:text-left lg:min-h-[4.5rem]'
   const todayRing = isToday ? 'ring-2 ring-neutral-900 dark:ring-white' : ''
 
-  if (isWeekend(date)) {
+  const weekend = isWeekend(date)
+  // Sundays, and Saturdays that are unmarked and can't be marked right now, are plain grey cells.
+  if (weekend && !status && !tappable) {
     return (
       <div
         aria-label={`${date}, weekend`}
@@ -112,20 +131,22 @@ const DayCell = memo(function DayCell({ day, isToday, showMonth, readOnly, onTap
   }
 
   const swatch = swatchFor(status)
-  const full = statusLabel(status, holidayName)
-  const short = statusShort(status)
+  const full = statusLabel(status, holidayName, leaveTypes)
+  const short = statusShort(status, leaveTypes)
   return (
     <button
       type="button"
-      onClick={() => onTap(date)}
-      aria-disabled={readOnly}
+      onClick={() => tappable && onTap(date)}
+      aria-disabled={!tappable}
       aria-label={`${date}${full ? `, ${full}` : ', unmarked'}`}
       title={full || undefined}
       className={`${base} touch-manipulation ring-1 transition-colors ${
         swatch
           ? swatch.cell
-          : 'bg-white ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700'
-      } ${readOnly ? 'cursor-default' : 'cursor-pointer md:hover:brightness-95 md:hover:ring-2 md:dark:hover:brightness-125 active:scale-[0.97]'} ${
+          : weekend
+            ? 'bg-neutral-100 text-neutral-500 ring-neutral-200 dark:bg-neutral-900/40 dark:text-neutral-500 dark:ring-neutral-800'
+            : 'bg-white ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700'
+      } ${!tappable ? 'cursor-default' : 'cursor-pointer md:hover:brightness-95 md:hover:ring-2 md:dark:hover:brightness-125 active:scale-[0.97]'} ${
         isToday ? 'ring-2 ring-neutral-900 dark:ring-white' : ''
       }`}
     >

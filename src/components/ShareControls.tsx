@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ConfirmDialog } from './ConfirmDialog'
 import { CARD } from './styles'
 
 async function copyText(text: string): Promise<boolean> {
@@ -87,6 +88,9 @@ export function ShareControls({ getShareUrl, onReset, disabled }: Props) {
       </p>
       {confirming && (
         <ConfirmDialog
+          title="Reset all?"
+          body="This clears every marked day, custom holiday, holiday toggle, budget change and custom name in this browser. It can't be undone."
+          confirmLabel="Reset all"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false)
@@ -95,48 +99,5 @@ export function ShareControls({ getShareUrl, onReset, disabled }: Props) {
         />
       )}
     </section>
-  )
-}
-
-function ConfirmDialog({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
-  const cancelRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    cancelRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={onCancel}>
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="reset-title"
-        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl dark:bg-neutral-900"
-        style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id="reset-title" className="text-lg font-semibold">
-          Reset all?
-        </h2>
-        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          This clears every marked day, custom holiday and holiday toggle in this browser. It can't be undone.
-        </p>
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onCancel}
-            className={`${btn} ring-1 ring-neutral-200 hover:bg-neutral-100 dark:ring-neutral-700 dark:hover:bg-neutral-800`}
-          >
-            Cancel
-          </button>
-          <button type="button" onClick={onConfirm} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
-            Reset all
-          </button>
-        </div>
-      </div>
-    </div>
   )
 }
