@@ -73,7 +73,7 @@ export function PlanningReadout({ stats }: { stats: CycleStats }) {
 export function LeaveBudgets({ budgets, year }: { budgets: LeaveUsage[]; year: number }) {
   return (
     <section className={CARD} aria-label="Leave budgets">
-      <h3 className="mb-3 text-sm font-semibold text-neutral-500 dark:text-neutral-400">Leave budgets · {year}</h3>
+      <h3 className="mb-3 text-sm font-semibold text-neutral-500 dark:text-neutral-400">Budgets · {year}</h3>
       <ul className="space-y-3">
         {budgets.map((u) => {
           const pct = u.budget > 0 ? Math.min(100, (u.used / u.budget) * 100) : u.used > 0 ? 100 : 0

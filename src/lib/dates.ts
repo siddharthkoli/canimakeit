@@ -66,3 +66,16 @@ export function formatRange(start: string, end: string): string {
 export function monthShort(iso: string): string {
   return MONTHS[+iso.slice(5, 7) - 1]
 }
+
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+/** Column index (0–6) of a date in a grid whose first column is `weekStart`. */
+export function columnIndex(iso: string, weekStart: 'sunday' | 'monday'): number {
+  return weekStart === 'sunday' ? (weekdayIndex(iso) + 1) % 7 : weekdayIndex(iso)
+}
+
+/** Column headers, e.g. ["Sun", "Mon", …] for a Sunday start. */
+export function weekHeaders(weekStart: 'sunday' | 'monday'): { label: string; weekend: boolean }[] {
+  const order = weekStart === 'sunday' ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6]
+  return order.map((i) => ({ label: DAY_NAMES[i], weekend: i >= 5 }))
+}

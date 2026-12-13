@@ -1,11 +1,11 @@
 import { memo } from 'react'
 import type { Cycle } from '../lib/cycle'
-import { dayOfMonth, formatRange, isWeekend, monthShort } from '../lib/dates'
+import { WEEK_STARTS_ON } from '../config/display'
+import { columnIndex, dayOfMonth, formatRange, isWeekend, monthShort, weekHeaders } from '../lib/dates'
 import { statusLabel, statusShort } from '../lib/display'
 import type { DayStatus } from '../lib/plan'
 import { CARD, swatchFor } from './styles'
 
-const WEEKDAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export interface CalendarDay {
   date: string
@@ -51,15 +51,19 @@ export function Calendar({ cycle, days, today, readOnly, isCurrentCycle, onTap, 
       </div>
 
       <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-        {WEEKDAY_HEADERS.map((d, i) => (
+        {weekHeaders(WEEK_STARTS_ON).map(({ label: d, weekend }) => (
           <div
             key={d}
             className={`pb-1 text-center text-[11px] font-medium tracking-wide uppercase sm:text-xs ${
-              i >= 5 ? 'text-neutral-400 dark:text-neutral-600' : 'text-neutral-500 dark:text-neutral-400'
+              weekend ? 'text-neutral-400 dark:text-neutral-600' : 'text-neutral-500 dark:text-neutral-400'
             }`}
           >
             {d}
           </div>
+        ))}
+        {/* Empty slots before the cycle's first day so it lands in the right column. */}
+        {Array.from({ length: days.length ? columnIndex(days[0].date, WEEK_STARTS_ON) : 0 }, (_, i) => (
+          <div key={`pad-${i}`} aria-hidden />
         ))}
         {days.map((day, i) => (
           <DayCell
@@ -93,7 +97,7 @@ const DayCell = memo(function DayCell({ day, isToday, showMonth, readOnly, onTap
     </span>
   )
   const base =
-    'relative flex min-h-12 flex-col items-center justify-between rounded-lg p-1 text-center sm:min-h-16 md:min-h-20 md:items-start md:p-2 md:text-left lg:min-h-24'
+    'relative flex min-h-12 flex-col items-center justify-between rounded-lg p-1 text-center sm:min-h-14 md:min-h-16 md:items-start md:p-2 md:text-left lg:min-h-[4.5rem]'
   const todayRing = isToday ? 'ring-2 ring-neutral-900 dark:ring-white' : ''
 
   if (isWeekend(date)) {

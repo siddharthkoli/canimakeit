@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyRounding, classify, cycleStats, leaveUsage, requiredDays } from './calc'
 import { cycleIndexOf, defaultCycleIndex, getCycle } from './cycle'
-import { addDays, formatRange, isWeekend, localTodayISO, weekdayIndex } from './dates'
+import { addDays, columnIndex, formatRange, isWeekend, localTodayISO, weekHeaders, weekdayIndex } from './dates'
 import { buildShareUrl, decodeShareHash, encodeShareHash, loadPlan, savePlan } from './persist'
 import {
   applyBrush,
@@ -27,6 +27,14 @@ describe('dates', () => {
     expect(weekdayIndex('2027-01-10')).toBe(6) // Sunday
     expect(isWeekend('2027-08-15')).toBe(true)
     expect(addDays('2027-12-31', 1)).toBe('2028-01-01')
+  })
+
+  it('places days in Sunday- or Monday-first grids', () => {
+    expect(weekHeaders('sunday').map((h) => h.label)).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
+    expect(weekHeaders('sunday').filter((h) => h.weekend).map((h) => h.label)).toEqual(['Sun', 'Sat'])
+    expect(columnIndex('2027-01-04', 'sunday')).toBe(1) // Monday → second column
+    expect(columnIndex('2027-01-10', 'sunday')).toBe(0) // Sunday → first column
+    expect(columnIndex('2027-01-04', 'monday')).toBe(0)
   })
 
   it('builds local today from local date parts', () => {
@@ -229,6 +237,12 @@ describe('leave budgets', () => {
     const p = plan({ '2027-12-31': 'leave:compoff', '2028-01-03': 'leave:compoff' })
     expect(leaveUsage(p, 2027).find((u) => u.type.id === 'compoff')?.used).toBe(1)
     expect(leaveUsage(p, 2028).find((u) => u.type.id === 'compoff')?.used).toBe(1)
+  })
+
+  it('Work from Anywhere has its own budget and reduces available days', () => {
+    const p = applyBrush(emptyPlan(), '2027-01-05', leaveStatus('wfa'), presets)
+    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'wfa')).toMatchObject({ used: 1, budget: 12 })
+    expect(cycleStats(getCycle(0).days, p, BEFORE_ALL).available).toBe(18)
   })
 
   it('flags over-budget usage', () => {

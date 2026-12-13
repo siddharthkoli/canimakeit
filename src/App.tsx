@@ -74,12 +74,14 @@ export default function App() {
               ? 'Import or dismiss the shared plan to edit.'
               : 'Pick a brush above, then tap days. Tap a day again with the same brush to clear it.'}
           </p>
+          <div className="mt-3 md:mt-4">
+            <ShareControls getShareUrl={p.shareUrl} onReset={p.resetAll} disabled={p.viewingShared} />
+          </div>
         </div>
         <aside className="flex flex-col gap-3 md:gap-4">
           <CycleSummary stats={p.stats} />
           <PlanningReadout stats={p.stats} />
           <LeaveBudgets budgets={p.budgets} year={p.cycle.year} />
-          <ShareControls getShareUrl={p.shareUrl} onReset={p.resetAll} disabled={p.viewingShared} />
         </aside>
       </main>
     </div>
