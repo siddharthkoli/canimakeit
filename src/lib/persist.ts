@@ -3,7 +3,7 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string'
 import { emptyPlan, sanitizePlan, type PlanState } from './plan'
 
-export const STORAGE_KEY = 'office-in-out:plan'
+export const STORAGE_KEY = 'canimakeit:plan'
 export const SHARE_HASH_PREFIX = '#plan='
 
 export function loadPlan(storage: Storage | undefined = globalThis.localStorage): PlanState {

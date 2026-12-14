@@ -17,8 +17,7 @@ export default function App() {
       >
         <div className="mb-1 flex items-center justify-between gap-2">
           <h1 className="min-w-0 truncate text-sm font-semibold sm:text-base md:text-lg">
-            <span className="sm:hidden">Attendance</span>
-            <span className="hidden sm:inline">Office Attendance Planner</span>
+            Can I Make It?
           </h1>
           <label className="flex shrink-0 items-center gap-1.5 text-xs text-neutral-600 sm:text-sm dark:text-neutral-300">
             <span className="hidden sm:inline">Holidays:</span>
