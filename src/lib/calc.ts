@@ -1,6 +1,6 @@
 // Attendance and leave-budget calculations. All pure.
 
-import { HOLIDAYS } from '../config/holidays'
+import { HOLIDAYS, holidaysFor } from '../config/holidays'
 import { LEAVE_TYPES, type LeaveType } from '../config/leaveTypes'
 import { REQUIRED_RATIO, ROUNDING, type RoundingMode } from '../config/policy'
 import { isWeekend, yearOf } from './dates'
@@ -122,11 +122,12 @@ export function leaveUsage(
   plan: PlanState,
   year: number,
   leaveTypes: LeaveType[] = resolveLeaveTypes(plan, LEAVE_TYPES),
+  presets: Map<string, string> = presetHolidayMap(holidaysFor(plan.location)),
 ): LeaveUsage[] {
   const counts = new Map<string, number>()
   for (const [date, status] of Object.entries(plan.statuses)) {
     const id = leaveTypeId(status)
-    if (!id || isWeekend(date) || yearOf(date) !== year) continue
+    if (!id || isWeekend(date) || presets.has(date) || yearOf(date) !== year) continue
     counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return leaveTypes.map((type) => {

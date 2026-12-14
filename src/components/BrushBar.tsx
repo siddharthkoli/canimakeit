@@ -86,7 +86,7 @@ export function BrushBar({ brush, budgets, disabled, canClear, cycleLabel, onSel
       {confirming && (
         <ConfirmDialog
           title="Clear this cycle?"
-          body={`This removes every mark in ${cycleLabel} and turns its preset holidays back on. It can't be undone.`}
+          body={`This removes every mark in ${cycleLabel}. Office holidays stay. It can't be undone.`}
           confirmLabel="Clear All"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {

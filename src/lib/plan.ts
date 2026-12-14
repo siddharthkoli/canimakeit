@@ -19,7 +19,7 @@ export interface PlanState {
    * Saturdays may only hold "office"; Sundays hold nothing.
    */
   statuses: Record<string, DayStatus>
-  /** Preset holiday dates the user has switched off. */
+  /** Unused: preset holidays can no longer be switched off. Kept so older saved plans load; always empty. */
   disabledPresets: string[]
   /** Per-year budget overrides: { "2027": { casual: 10 } }. Missing = config default. */
   budgets: Record<string, Record<string, number>>
@@ -51,37 +51,35 @@ export function canHoldStatus(date: string, status: DayStatus): boolean {
   return isSaturday(date) && status === 'office'
 }
 
-/** Preset holidays that fall on weekdays, keyed by date. Weekend holidays are dropped entirely. */
+/** Preset holidays by date: the office is closed. Sunday ones are dropped (Sundays are never markable). */
 export function presetHolidayMap(holidays: Holiday[] = HOLIDAYS): Map<string, string> {
   const map = new Map<string, string>()
-  for (const h of holidays) if (isISODate(h.date) && !isWeekend(h.date)) map.set(h.date, h.name)
+  for (const h of holidays) if (isISODate(h.date) && weekdayIndex(h.date) !== 6) map.set(h.date, h.name)
   return map
 }
 
 /**
  * The status that counts for a date (null = unmarked).
- * Explicit status wins; otherwise an enabled weekday preset holiday is "holiday".
+ * A preset holiday always wins; any mark stored on it is ignored (it may apply under another location).
  */
 export function effectiveStatus(
   date: string,
   plan: PlanState,
   presets: Map<string, string> = presetHolidayMap(),
 ): DayStatus | null {
+  if (presets.has(date)) return 'holiday'
   const explicit = plan.statuses[date]
-  if (explicit) return canHoldStatus(date, explicit) ? explicit : null
-  if (isWeekend(date)) return null
-  if (presets.has(date) && !plan.disabledPresets.includes(date)) return 'holiday'
-  return null
+  return explicit && canHoldStatus(date, explicit) ? explicit : null
 }
 
-/** Whether tapping this date with this brush can do anything. */
-export function canApplyBrush(date: string, brush: Brush): boolean {
-  return canHoldStatus(date, brush)
+/** Whether tapping this date with this brush can do anything. Preset holidays are locked. */
+export function canApplyBrush(date: string, brush: Brush, presets: Map<string, string> = presetHolidayMap()): boolean {
+  return !presets.has(date) && canHoldStatus(date, brush)
 }
 
 /**
  * Apply a brush to a date. Tapping a day that already has the brush's status clears it.
- * Sundays never change; Saturdays only take the Office brush.
+ * Sundays and preset holidays never change; Saturdays only take the Office brush.
  * Returns a new state (or the same object when nothing changes).
  */
 export function applyBrush(
@@ -90,43 +88,24 @@ export function applyBrush(
   brush: Brush,
   presets: Map<string, string> = presetHolidayMap(),
 ): PlanState {
-  if (!canApplyBrush(date, brush)) return plan
-  const current = effectiveStatus(date, plan, presets)
-  const target: DayStatus | null = brush === current ? null : brush
-
+  if (!canApplyBrush(date, brush, presets)) return plan
   const statuses = { ...plan.statuses }
-  delete statuses[date]
-  const disabled = new Set(plan.disabledPresets)
-  const isPreset = presets.has(date)
-
-  if (target === null) {
-    // A preset holiday must be switched off explicitly, or it would reappear.
-    if (isPreset) disabled.add(date)
-  } else if (target === 'holiday' && isPreset) {
-    disabled.delete(date) // re-enable the preset rather than duplicating it
-  } else {
-    statuses[date] = target
-  }
-  return { ...plan, statuses, disabledPresets: [...disabled].sort() }
+  if (statuses[date] === brush) delete statuses[date]
+  else statuses[date] = brush
+  return { ...plan, statuses }
 }
 
-/** Reset the given dates to their defaults: no marks, preset holidays switched back on. */
+/** Remove all marks on the given dates. */
 export function clearDays(plan: PlanState, dates: string[]): PlanState {
   const set = new Set(dates)
   const statuses = Object.fromEntries(Object.entries(plan.statuses).filter(([d]) => !set.has(d)))
-  const disabledPresets = plan.disabledPresets.filter((d) => !set.has(d))
-  if (
-    Object.keys(statuses).length === Object.keys(plan.statuses).length &&
-    disabledPresets.length === plan.disabledPresets.length
-  ) {
-    return plan
-  }
-  return { ...plan, statuses, disabledPresets }
+  if (Object.keys(statuses).length === Object.keys(plan.statuses).length) return plan
+  return { ...plan, statuses }
 }
 
-/** Whether any of the dates differ from their defaults (so Clear All has something to do). */
-export function hasChanges(plan: PlanState, dates: string[]): boolean {
-  return dates.some((d) => d in plan.statuses || plan.disabledPresets.includes(d))
+/** Whether any of the dates has a visible mark (so Clear All has something to do). */
+export function hasChanges(plan: PlanState, dates: string[], presets: Map<string, string> = presetHolidayMap()): boolean {
+  return dates.some((d) => d in plan.statuses && !presets.has(d))
 }
 
 export function budgetFor(plan: PlanState, type: LeaveType, year: number): number {
@@ -204,10 +183,6 @@ export function sanitizePlan(raw: unknown, leaveTypes: LeaveType[] = LEAVE_TYPES
     }
   }
 
-  const disabledPresets = Array.isArray(obj.disabledPresets)
-    ? [...new Set(obj.disabledPresets.filter(isISODate))].sort()
-    : []
-
   const budgets: PlanState['budgets'] = {}
   if (obj.budgets && typeof obj.budgets === 'object') {
     for (const [year, perType] of Object.entries(obj.budgets as Record<string, unknown>)) {
@@ -232,5 +207,5 @@ export function sanitizePlan(raw: unknown, leaveTypes: LeaveType[] = LEAVE_TYPES
 
   const location = isLocationId(obj.location) ? obj.location : DEFAULT_LOCATION
 
-  return { version: PLAN_VERSION, statuses, disabledPresets, budgets, typeNames, location }
+  return { version: PLAN_VERSION, statuses, disabledPresets: [], budgets, typeNames, location }
 }

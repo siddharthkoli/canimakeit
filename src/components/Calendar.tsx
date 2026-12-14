@@ -85,7 +85,7 @@ export function Calendar({
             day={day}
             isToday={day.date === today}
             showMonth={i === 0 || dayOfMonth(day.date) === 1}
-            tappable={!readOnly && canApplyBrush(day.date, brush)}
+            tappable={!readOnly && !day.holidayName && canApplyBrush(day.date, brush)}
             leaveTypes={leaveTypes}
             onTap={onTap}
           />
@@ -139,7 +139,7 @@ const DayCell = memo(function DayCell({ day, isToday, showMonth, tappable, leave
       onClick={() => tappable && onTap(date)}
       aria-disabled={!tappable}
       aria-label={`${date}${full ? `, ${full}` : ', unmarked'}`}
-      title={full || undefined}
+      title={holidayName ? `${holidayName} · Office closed` : full || undefined}
       className={`${base} touch-manipulation ring-1 transition-colors ${
         swatch
           ? swatch.cell

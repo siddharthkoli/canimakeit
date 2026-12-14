@@ -85,7 +85,7 @@ export function usePlanner() {
   const cycle = useMemo(() => getCycle(cycleIndex), [cycleIndex])
   const stats = useMemo(() => cycleStats(cycle.days, plan, today, { presets }), [cycle, plan, today, presets])
   const leaveTypes = useMemo(() => resolveLeaveTypes(plan), [plan])
-  const budgets = useMemo(() => leaveUsage(plan, cycle.year, leaveTypes), [plan, cycle.year, leaveTypes])
+  const budgets = useMemo(() => leaveUsage(plan, cycle.year, leaveTypes, presets), [plan, cycle.year, leaveTypes, presets])
   const days = useMemo(
     () =>
       cycle.days.map((date) => ({
@@ -162,7 +162,7 @@ export function usePlanner() {
     setBrush,
     tapDay,
     clearCycle,
-    canClearCycle: !viewingShared && hasChanges(plan, cycle.days),
+    canClearCycle: !viewingShared && hasChanges(plan, cycle.days, presets),
     editBudget,
     renameType,
     location: plan.location,

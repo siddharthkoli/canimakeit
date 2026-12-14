@@ -1,5 +1,5 @@
 // Official 2027 office holiday calendar, per office location.
-// Holidays that fall on a Saturday or Sunday are ignored in all calculations and in the grid.
+// These days are locked in the app (office closed). Saturday ones block Office marking; Sunday ones are ignored.
 
 export interface Holiday {
   date: string // YYYY-MM-DD

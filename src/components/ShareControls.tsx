@@ -89,7 +89,7 @@ export function ShareControls({ getShareUrl, onReset, disabled }: Props) {
       {confirming && (
         <ConfirmDialog
           title="Reset all?"
-          body="This clears every marked day, custom holiday, holiday toggle, budget change and custom name in this browser. It can't be undone."
+          body="This clears every marked day, custom holiday, budget change and custom name in this browser. It can't be undone."
           confirmLabel="Reset all"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {

@@ -24,8 +24,8 @@ const presets = presetHolidayMap()
 const BEFORE_ALL = '2020-01-01' // "today" far in the past → every 2027 cycle is in the future
 const AFTER_ALL = '2099-01-01'
 
-function plan(statuses: PlanState['statuses'] = {}, disabledPresets: string[] = []): PlanState {
-  return { version: 2, statuses, disabledPresets, budgets: {}, typeNames: {}, location: 'pune' }
+function plan(statuses: PlanState['statuses'] = {}): PlanState {
+  return { version: 2, statuses, disabledPresets: [], budgets: {}, typeNames: {}, location: 'pune' }
 }
 
 describe('dates', () => {
@@ -138,22 +138,21 @@ describe('holidays and statuses', () => {
     expect(effectiveStatus('2027-01-09', applyBrush(sat, '2027-01-09', 'office', presets), presets)).toBeNull()
   })
 
-  it('a leave on a holiday replaces it, subtracting only once', () => {
-    const p = applyBrush(emptyPlan(), '2027-01-26', leaveStatus('casual'), presets)
-    expect(effectiveStatus('2027-01-26', p, presets)).toBe('leave:casual')
-    const s = cycleStats(getCycle(0).days, p, BEFORE_ALL)
-    expect(s.holidays).toBe(0)
-    expect(s.leaves).toBe(1)
-    expect(s.available).toBe(19)
+  it('preset holidays are locked for every brush', () => {
+    const p = emptyPlan()
+    for (const brush of ['office', 'holiday', leaveStatus('casual')] as const) {
+      expect(applyBrush(p, '2027-01-26', brush, presets)).toBe(p)
+    }
+    expect(applyBrush(p, '2027-05-01', 'office', presets)).toBe(p) // Saturday holiday
+    expect(effectiveStatus('2027-05-01', p, presets)).toBe('holiday')
   })
 
-  it('clearing a preset holiday switches it off; holiday brush brings it back', () => {
-    let p = applyBrush(emptyPlan(), '2027-01-26', 'holiday', presets) // same brush toggles it off
-    expect(effectiveStatus('2027-01-26', p, presets)).toBeNull()
-    expect(p.disabledPresets).toEqual(['2027-01-26'])
-    p = applyBrush(p, '2027-01-26', 'holiday', presets)
+  it('ignores marks already stored on a preset holiday', () => {
+    const p = plan({ '2027-01-26': 'leave:casual' })
     expect(effectiveStatus('2027-01-26', p, presets)).toBe('holiday')
-    expect(p).toEqual(emptyPlan())
+    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'casual')?.used).toBe(0)
+    expect(cycleStats(getCycle(0).days, p, BEFORE_ALL)).toMatchObject({ holidays: 1, leaves: 0, available: 19 })
+    expect(hasChanges(p, getCycle(0).days, presets)).toBe(false)
   })
 
   it('tapping with the same brush toggles the status off', () => {
@@ -161,9 +160,6 @@ describe('holidays and statuses', () => {
     expect(effectiveStatus('2027-01-05', p, presets)).toBe('office')
     p = applyBrush(p, '2027-01-05', 'office', presets)
     expect(effectiveStatus('2027-01-05', p, presets)).toBeNull()
-    // Holiday brush on a preset holiday toggles it off.
-    p = applyBrush(p, '2027-01-26', 'holiday', presets)
-    expect(effectiveStatus('2027-01-26', p, presets)).toBeNull()
   })
 
   it('custom holidays on non-preset dates', () => {
@@ -316,17 +312,15 @@ describe('Saturday office days', () => {
 })
 
 describe('clear all (cycle)', () => {
-  it('removes marks in the cycle only and turns preset holidays back on', () => {
+  it('removes marks in the cycle only', () => {
     const c1 = getCycle(0).days
     let p = applyBrush(emptyPlan(), '2027-01-05', 'office', presets)
     p = applyBrush(p, '2027-01-09', 'office', presets)
-    p = applyBrush(p, '2027-01-26', 'holiday', presets) // switch preset off
     p = applyBrush(p, '2027-02-02', 'office', presets) // next cycle
     p = setBudget(p, 'casual', 2027, 10)
     expect(hasChanges(p, c1)).toBe(true)
     const cleared = clearDays(p, c1)
     expect(cleared.statuses).toEqual({ '2027-02-02': 'office' })
-    expect(cleared.disabledPresets).toEqual([])
     expect(effectiveStatus('2027-01-26', cleared, presets)).toBe('holiday')
     expect(cleared.budgets).toEqual(p.budgets)
     expect(hasChanges(cleared, c1)).toBe(false)
@@ -335,7 +329,7 @@ describe('clear all (cycle)', () => {
 })
 
 describe('persistence and sharing', () => {
-  const p = plan({ '2027-01-05': 'office', '2027-01-06': 'leave:sick', '2027-01-07': 'holiday' }, ['2027-01-26'])
+  const p = plan({ '2027-01-05': 'office', '2027-01-06': 'leave:sick', '2027-01-07': 'holiday' })
 
   it('round-trips through a share hash', () => {
     const hash = encodeShareHash(p)
@@ -368,7 +362,7 @@ describe('persistence and sharing', () => {
         typeNames: { custom: ' Paternity ', casual: 'Nope' },
       }),
     ).toEqual({
-      ...plan({ '2027-01-05': 'office', '2027-01-09': 'office' }, ['2027-01-26']),
+      ...plan({ '2027-01-05': 'office', '2027-01-09': 'office' }),
       budgets: { '2027': { casual: 10 } },
       typeNames: { custom: 'Paternity' },
     })
