@@ -14,16 +14,18 @@ import {
   resolveLeaveTypes,
   sanitizePlan,
   setBudget,
+  setLocation,
   setTypeName,
   type PlanState,
 } from './plan'
+import { holidaysFor } from '../config/holidays'
 
 const presets = presetHolidayMap()
 const BEFORE_ALL = '2020-01-01' // "today" far in the past → every 2027 cycle is in the future
 const AFTER_ALL = '2099-01-01'
 
 function plan(statuses: PlanState['statuses'] = {}, disabledPresets: string[] = []): PlanState {
-  return { version: 2, statuses, disabledPresets, budgets: {}, typeNames: {} }
+  return { version: 2, statuses, disabledPresets, budgets: {}, typeNames: {}, location: 'pune' }
 }
 
 describe('dates', () => {
@@ -237,7 +239,7 @@ describe('leave budgets', () => {
     })
     const p2 = { ...p, statuses: { ...p.statuses, '2027-12-29': 'leave:casual' as const } }
     const y27 = leaveUsage(p2, 2027)
-    expect(y27.find((u) => u.type.id === 'casual')).toMatchObject({ used: 3, budget: 12, remaining: 9, over: false })
+    expect(y27.find((u) => u.type.id === 'casual')).toMatchObject({ used: 3, budget: 11, remaining: 8, over: false })
     expect(y27.find((u) => u.type.id === 'sick')?.used).toBe(1)
     expect(leaveUsage(p2, 2028).find((u) => u.type.id === 'casual')?.used).toBe(0)
   })
@@ -251,7 +253,7 @@ describe('leave budgets', () => {
 
   it('Work from Anywhere has its own budget and reduces available days', () => {
     const p = applyBrush(emptyPlan(), '2027-01-05', leaveStatus('wfa'), presets)
-    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'wfa')).toMatchObject({ used: 1, budget: 12 })
+    expect(leaveUsage(p, 2027).find((u) => u.type.id === 'wfa')).toMatchObject({ used: 1, budget: 8 })
     expect(cycleStats(getCycle(0).days, p, BEFORE_ALL).available).toBe(18)
   })
 
@@ -268,7 +270,7 @@ describe('leave budgets', () => {
     let p = setBudget(emptyPlan(), 'earned', 2027, 18)
     const pl27 = leaveUsage(p, 2027).find((u) => u.type.id === 'earned')
     expect(pl27).toMatchObject({ budget: 18, remaining: 18, overridden: true })
-    expect(leaveUsage(p, 2028).find((u) => u.type.id === 'earned')).toMatchObject({ budget: 15, overridden: false })
+    expect(leaveUsage(p, 2028).find((u) => u.type.id === 'earned')).toMatchObject({ budget: 13, overridden: false })
     expect(setBudget(p, 'casual', 2027, -3).budgets['2027'].casual).toBe(0)
     expect(setBudget(p, 'casual', 2027, 9999).budgets['2027'].casual).toBe(366)
     p = setBudget(p, 'earned', 2027, null)
@@ -400,5 +402,28 @@ describe('persistence and sharing', () => {
     const ok = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v) } as unknown as Storage
     expect(savePlan(p, ok)).toBe(true)
     expect(loadPlan(ok)).toEqual(p)
+  })
+})
+
+describe('holiday locations', () => {
+  it('Pune and Chennai presets differ', () => {
+    const pune = presetHolidayMap(holidaysFor('pune'))
+    const chennai = presetHolidayMap(holidaysFor('chennai'))
+    expect(pune.has('2027-01-15')).toBe(false)
+    expect(chennai.get('2027-01-15')).toBe('Pongal')
+    expect(pune.get('2027-03-23')).toBe('Holi')
+    expect(chennai.has('2027-03-23')).toBe(false)
+    // Cycle 1 (Jan 4 – 31): Chennai also has Pongal.
+    expect(cycleStats(getCycle(0).days, emptyPlan(), BEFORE_ALL, { presets: chennai }).holidays).toBe(2)
+  })
+
+  it('stores location in the plan and sanitizes it', () => {
+    expect(emptyPlan().location).toBe('pune')
+    expect(setLocation(emptyPlan(), 'chennai').location).toBe('chennai')
+    expect(sanitizePlan({ version: 2, location: 'chennai' })?.location).toBe('chennai')
+    expect(sanitizePlan({ version: 2, location: 'mars' })?.location).toBe('pune')
+    expect(sanitizePlan({ version: 1 })?.location).toBe('pune')
+    const p = setLocation(emptyPlan(), 'chennai')
+    expect(decodeShareHash(encodeShareHash(p))?.location).toBe('chennai')
   })
 })

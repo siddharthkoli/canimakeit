@@ -1,6 +1,7 @@
 // App state wiring: local plan (auto-saved), shared-plan preview, today, selected cycle, brush.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { holidaysFor, type LocationId } from '../config/holidays'
 import { cycleStats, leaveUsage } from '../lib/calc'
 import { defaultCycleIndex, getCycle } from '../lib/cycle'
 import { localTodayISO } from '../lib/dates'
@@ -14,12 +15,11 @@ import {
   presetHolidayMap,
   resolveLeaveTypes,
   setBudget,
+  setLocation,
   setTypeName,
   type Brush,
   type PlanState,
 } from '../lib/plan'
-
-const presets = presetHolidayMap()
 
 function readSharedFromLocation(): PlanState | null {
   if (typeof window === 'undefined') return null
@@ -81,8 +81,9 @@ export function usePlanner() {
 
   const viewingShared = sharedPlan !== null
   const plan = sharedPlan ?? localPlan
+  const presets = useMemo(() => presetHolidayMap(holidaysFor(plan.location)), [plan.location])
   const cycle = useMemo(() => getCycle(cycleIndex), [cycleIndex])
-  const stats = useMemo(() => cycleStats(cycle.days, plan, today, { presets }), [cycle, plan, today])
+  const stats = useMemo(() => cycleStats(cycle.days, plan, today, { presets }), [cycle, plan, today, presets])
   const leaveTypes = useMemo(() => resolveLeaveTypes(plan), [plan])
   const budgets = useMemo(() => leaveUsage(plan, cycle.year, leaveTypes), [plan, cycle.year, leaveTypes])
   const days = useMemo(
@@ -92,7 +93,7 @@ export function usePlanner() {
         status: effectiveStatus(date, plan, presets),
         holidayName: presets.get(date),
       })),
-    [cycle, plan],
+    [cycle, plan, presets],
   )
 
   const tapDay = useCallback(
@@ -100,7 +101,7 @@ export function usePlanner() {
       if (viewingShared) return
       setLocalPlan((p) => applyBrush(p, date, brush, presets))
     },
-    [brush, viewingShared],
+    [brush, viewingShared, presets],
   )
 
   const clearCycle = useCallback(() => {
@@ -114,6 +115,14 @@ export function usePlanner() {
       setLocalPlan((p) => setBudget(p, typeId, cycle.year, value))
     },
     [cycle.year, viewingShared],
+  )
+
+  const changeLocation = useCallback(
+    (location: LocationId) => {
+      if (viewingShared) return
+      setLocalPlan((p) => setLocation(p, location))
+    },
+    [viewingShared],
   )
 
   const renameType = useCallback(
@@ -156,6 +165,8 @@ export function usePlanner() {
     canClearCycle: !viewingShared && hasChanges(plan, cycle.days),
     editBudget,
     renameType,
+    location: plan.location,
+    changeLocation,
     prevCycle: () => setCycleIndex((i) => i - 1),
     nextCycle: () => setCycleIndex((i) => i + 1),
     goToday: () => setCycleIndex(defaultCycleIndex(today)),

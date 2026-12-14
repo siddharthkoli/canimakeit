@@ -1,6 +1,6 @@
 // Plan state and the rules for reading/changing a day's status.
 
-import { HOLIDAYS, type Holiday } from '../config/holidays'
+import { DEFAULT_LOCATION, HOLIDAYS, isLocationId, type Holiday, type LocationId } from '../config/holidays'
 import { LEAVE_TYPES, RETIRED_LEAVE_TYPES, type LeaveType } from '../config/leaveTypes'
 import { isISODate, isWeekend, weekdayIndex } from './dates'
 
@@ -25,10 +25,12 @@ export interface PlanState {
   budgets: Record<string, Record<string, number>>
   /** User-chosen names for leave types marked nameEditable, keyed by type id. */
   typeNames: Record<string, string>
+  /** Office location whose holiday calendar supplies the preset holidays. */
+  location: LocationId
 }
 
 export function emptyPlan(): PlanState {
-  return { version: PLAN_VERSION, statuses: {}, disabledPresets: [], budgets: {}, typeNames: {} }
+  return { version: PLAN_VERSION, statuses: {}, disabledPresets: [], budgets: {}, typeNames: {}, location: DEFAULT_LOCATION }
 }
 
 export function leaveStatus(typeId: string): LeaveStatus {
@@ -152,6 +154,11 @@ export function clampBudget(n: number): number {
   return Math.min(MAX_BUDGET, Math.max(0, Math.round(n)))
 }
 
+/** Switch the office location (and with it the preset holiday calendar). */
+export function setLocation(plan: PlanState, location: LocationId): PlanState {
+  return plan.location === location ? plan : { ...plan, location }
+}
+
 /** Rename an editable leave type. An empty name restores the default. */
 export function setTypeName(plan: PlanState, typeId: string, name: string): PlanState {
   const clean = name.trim().replace(/\s+/g, ' ').slice(0, MAX_CUSTOM_NAME)
@@ -223,5 +230,7 @@ export function sanitizePlan(raw: unknown, leaveTypes: LeaveType[] = LEAVE_TYPES
     }
   }
 
-  return { version: PLAN_VERSION, statuses, disabledPresets, budgets, typeNames }
+  const location = isLocationId(obj.location) ? obj.location : DEFAULT_LOCATION
+
+  return { version: PLAN_VERSION, statuses, disabledPresets, budgets, typeNames, location }
 }

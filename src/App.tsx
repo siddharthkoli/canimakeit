@@ -2,6 +2,7 @@ import { BrushBar } from './components/BrushBar'
 import { Calendar } from './components/Calendar'
 import { ShareControls } from './components/ShareControls'
 import { CycleSummary, LeaveBudgets, ModelBadge, PlanningReadout } from './components/SidePanel'
+import { LOCATIONS, type LocationId } from './config/holidays'
 import { usePlanner } from './hooks/usePlanner'
 
 export default function App() {
@@ -19,6 +20,23 @@ export default function App() {
             <span className="sm:hidden">Attendance</span>
             <span className="hidden sm:inline">Office Attendance Planner</span>
           </h1>
+          <label className="flex shrink-0 items-center gap-1.5 text-xs text-neutral-600 sm:text-sm dark:text-neutral-300">
+            <span className="hidden sm:inline">Holidays:</span>
+            <select
+              value={p.location}
+              disabled={p.viewingShared}
+              onChange={(e) => p.changeLocation(e.target.value as LocationId)}
+              aria-label="Holiday calendar location"
+              className="h-8 rounded-lg bg-white px-2 text-xs font-medium text-neutral-900 ring-1 ring-neutral-300 disabled:opacity-60 sm:text-sm dark:bg-neutral-900 dark:text-neutral-100 dark:ring-neutral-700"
+            >
+              {LOCATIONS.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex-1" />
           <div className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap md:hidden" aria-live="polite">
             <span className="tabular-nums text-neutral-600 dark:text-neutral-300">
               {p.stats.inOffice} / {p.stats.required} in office

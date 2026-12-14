@@ -1,4 +1,4 @@
-// Leave types and their default annual budgets (in days). Placeholder values — edit to match your policy.
+// Leave types and their default annual budgets (in days). Approximate values — edit to match your policy.
 // Users can override a budget per year in the app; these numbers are the defaults.
 // `id` is stored in saved plans and share links, so never rename an id once in use.
 // `short` is the compact code shown on mobile cells and brush buttons.
@@ -17,11 +17,11 @@ export interface LeaveType {
 }
 
 export const LEAVE_TYPES: LeaveType[] = [
-  { id: 'casual', name: 'Casual', short: 'CL', annualBudget: 12, color: 'amber' },
-  { id: 'sick', name: 'Sick', short: 'SL', annualBudget: 8, color: 'rose' },
-  { id: 'wfa', name: 'WFA', short: 'WFA', annualBudget: 12, color: 'orange' },
+  { id: 'casual', name: 'Casual', short: 'CL', annualBudget: 11, color: 'amber' },
+  { id: 'sick', name: 'Sick', short: 'SL', annualBudget: 11, color: 'rose' },
+  { id: 'wfa', name: 'WFA', short: 'WFA', annualBudget: 8, color: 'orange' },
   // id stays "earned" so plans saved before the rename keep their days.
-  { id: 'earned', name: 'Privilege', short: 'PL', annualBudget: 15, color: 'violet' },
+  { id: 'earned', name: 'Privilege', short: 'PL', annualBudget: 13, color: 'violet' },
   { id: 'custom', name: 'Custom', short: 'CU', annualBudget: 0, color: 'fuchsia', nameEditable: true },
 ]
 
