@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Light mode only: dark: utilities apply only under a .dark class, which is never set. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;

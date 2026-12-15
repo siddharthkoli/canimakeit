@@ -91,9 +91,9 @@ describe('cycles', () => {
 })
 
 describe('rounding and classification', () => {
-  it('available = 17 → ceil gives 14 required', () => {
-    expect(requiredDays(17)).toBe(14)
-    expect(requiredDays(17, { ratio: 0.8, rounding: 'floor' })).toBe(13)
+  it('available = 17 → floor (default) gives 13 required', () => {
+    expect(requiredDays(17)).toBe(13)
+    expect(requiredDays(17, { ratio: 0.8, rounding: 'ceil' })).toBe(14)
     expect(requiredDays(17, { ratio: 0.8, rounding: 'round' })).toBe(14)
   })
 
@@ -151,7 +151,7 @@ describe('holidays and statuses', () => {
     const p = plan({ '2027-01-26': 'leave:casual' })
     expect(effectiveStatus('2027-01-26', p, presets)).toBe('holiday')
     expect(leaveUsage(p, 2027).find((u) => u.type.id === 'casual')?.used).toBe(0)
-    expect(cycleStats(getCycle(0).days, p, BEFORE_ALL)).toMatchObject({ holidays: 1, leaves: 0, available: 19 })
+    expect(cycleStats(getCycle(0).days, p, BEFORE_ALL)).toMatchObject({ holidays: 1, leaves: 0, available: 19, required: 15 })
     expect(hasChanges(p, getCycle(0).days, presets)).toBe(false)
   })
 
@@ -170,27 +170,27 @@ describe('holidays and statuses', () => {
 })
 
 describe('cycle stats and planning', () => {
-  // Cycle 1: 20 weekdays − Jan 26 holiday − 2 leaves = 17 available → 14 required.
+  // Cycle 1: 20 weekdays − Jan 26 holiday − 2 leaves = 17 available → 13 required.
   const base = plan({ '2027-01-11': 'leave:casual', '2027-01-12': 'leave:sick' })
   const days = getCycle(0).days
 
-  it('available 17 → required 14', () => {
+  it('available 17 → required 13', () => {
     const s = cycleStats(days, base, BEFORE_ALL)
-    expect(s).toMatchObject({ weekdays: 20, holidays: 1, leaves: 2, available: 17, required: 14, inOffice: 0 })
+    expect(s).toMatchObject({ weekdays: 20, holidays: 1, leaves: 2, available: 17, required: 13, inOffice: 0 })
     expect(s.classification).toBe('below')
   })
 
   it('future cycle: open days = all unmarked weekdays', () => {
     const s = cycleStats(days, base, BEFORE_ALL)
     expect(s.openDaysLeft).toBe(17)
-    expect(s.stillNeeded).toBe(14)
-    expect(s.slack).toBe(3)
+    expect(s.stillNeeded).toBe(13)
+    expect(s.slack).toBe(4)
   })
 
   it('past cycle: no open days → negative slack when short', () => {
     const s = cycleStats(days, base, AFTER_ALL)
     expect(s.openDaysLeft).toBe(0)
-    expect(s.slack).toBe(-14)
+    expect(s.slack).toBe(-13)
   })
 
   it('mid-cycle: open days count from today onward', () => {
@@ -199,20 +199,20 @@ describe('cycle stats and planning', () => {
     // today = Mon Jan 18: unmarked weekdays Jan 18–29 except Jan 26 = 9
     const s = cycleStats(days, p, '2027-01-18')
     expect(s.inOffice).toBe(3)
-    expect(s.stillNeeded).toBe(11)
+    expect(s.stillNeeded).toBe(10)
     expect(s.openDaysLeft).toBe(9)
-    expect(s.slack).toBe(-2)
+    expect(s.slack).toBe(-1)
   })
 
   it('on/above model and percentage', () => {
     const weekdays = days.filter((d) => !isWeekend(d) && d !== '2027-01-26' && d !== '2027-01-11' && d !== '2027-01-12')
     let p = base
-    for (const d of weekdays.slice(0, 14)) p = applyBrush(p, d, 'office', presets)
+    for (const d of weekdays.slice(0, 13)) p = applyBrush(p, d, 'office', presets)
     let s = cycleStats(days, p, BEFORE_ALL)
     expect(s.classification).toBe('on')
-    expect(s.percentage).toBeCloseTo(14 / 17)
-    expect(s.slack).toBe(3)
-    p = applyBrush(p, weekdays[14], 'office', presets)
+    expect(s.percentage).toBeCloseTo(13 / 17)
+    expect(s.slack).toBe(4)
+    p = applyBrush(p, weekdays[13], 'office', presets)
     s = cycleStats(days, p, BEFORE_ALL)
     expect(s.classification).toBe('above')
   })

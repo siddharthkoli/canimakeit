@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import type { Cycle } from '../lib/cycle'
 import { WEEK_STARTS_ON } from '../config/display'
-import { columnIndex, dayOfMonth, formatRange, isWeekend, monthShort, weekHeaders } from '../lib/dates'
+import { columnIndex, dayOfMonth, formatRange, isWeekend, monthShort, weekHeaders, weekdayIndex } from '../lib/dates'
 import { statusLabel, statusShort } from '../lib/display'
 import type { LeaveType } from '../config/leaveTypes'
 import { canApplyBrush, type Brush, type DayStatus } from '../lib/plan'
@@ -105,6 +105,11 @@ interface CellProps {
   onTap: (date: string) => void
 }
 
+/** Diagonal "///" stripes marking Sundays as closed. */
+const SUNDAY_HATCH = {
+  backgroundImage: 'repeating-linear-gradient(135deg, rgb(0 0 0 / 0.07) 0 1.5px, transparent 1.5px 7px)',
+} as const
+
 const DayCell = memo(function DayCell({ day, isToday, showMonth, tappable, leaveTypes, onTap }: CellProps) {
   const { date, status, holidayName } = day
   const num = (
@@ -120,10 +125,12 @@ const DayCell = memo(function DayCell({ day, isToday, showMonth, tappable, leave
   const weekend = isWeekend(date)
   // Sundays, and Saturdays that are unmarked and can't be marked right now, are plain grey cells.
   if (weekend && !status && !tappable) {
+    const sunday = weekdayIndex(date) === 6
     return (
       <div
         aria-label={`${date}, weekend`}
         className={`${base} bg-neutral-100 text-neutral-400 dark:bg-neutral-900/40 dark:text-neutral-600 ${todayRing}`}
+        style={sunday ? SUNDAY_HATCH : undefined}
       >
         {num}
       </div>

@@ -12,7 +12,7 @@ export const REQUIRED_RATIO = 0.8
 export type RoundingMode = 'ceil' | 'floor' | 'round'
 
 /** How REQUIRED_RATIO × available is turned into a whole number of days. */
-export const ROUNDING: RoundingMode = 'ceil'
+export const ROUNDING: RoundingMode = 'floor'
 
 /**
  * Leave year: a leave counts toward the calendar year of its own date.
